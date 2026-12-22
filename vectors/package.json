@@ -1,0 +1,12 @@
+{
+  "name": "dinar-vectors",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs",
+    "export": "node export.mjs"
+  },
+  "dependencies": {
+    "@bakissation/dinar": "1.1.0"
+  }
+}

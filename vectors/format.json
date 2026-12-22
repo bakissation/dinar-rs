@@ -1,0 +1,32 @@
+{
+  "cases": [
+    {"fn":"format","args":{"centimes":123456},"expect":{"value":"1\u202f234,56\u00a0DA"}},
+    {"fn":"format","args":{"centimes":123456,"symbol":false},"expect":{"value":"1\u202f234,56"}},
+    {"fn":"format","args":{"centimes":123456,"locale":"ar"},"expect":{"value":"1.234,56\u00a0دج"}},
+    {"fn":"format","args":{"centimes":500000,"symbol":false},"expect":{"value":"5\u202f000,00"}},
+    {"fn":"format","args":{"centimes":50,"symbol":false},"expect":{"value":"0,50"}},
+    {"fn":"format","args":{"centimes":-5000},"expect":{"value":"-50,00\u00a0DA"}},
+    {"fn":"toString","args":{"centimes":123456},"expect":{"value":"1\u202f234,56\u00a0DA"}},
+    {"fn":"format","args":{"centimes":0},"expect":{"value":"0,00\u00a0DA"}},
+    {"fn":"format","args":{"centimes":5},"expect":{"value":"0,05\u00a0DA"}},
+    {"fn":"format","args":{"centimes":-5},"expect":{"value":"-0,05\u00a0DA"}},
+    {"fn":"format","args":{"centimes":99999},"expect":{"value":"999,99\u00a0DA"}},
+    {"fn":"format","args":{"centimes":100000},"expect":{"value":"1\u202f000,00\u00a0DA"}},
+    {"fn":"format","args":{"centimes":-123456},"expect":{"value":"-1\u202f234,56\u00a0DA"}},
+    {"fn":"format","args":{"centimes":-123456,"symbol":false},"expect":{"value":"-1\u202f234,56"}},
+    {"fn":"format","args":{"centimes":123456789},"expect":{"value":"1\u202f234\u202f567,89\u00a0DA"}},
+    {"fn":"format","args":{"centimes":1000000005},"expect":{"value":"10\u202f000\u202f000,05\u00a0DA"}},
+    {"fn":"format","args":{"centimes":0,"locale":"ar"},"expect":{"value":"0,00\u00a0دج"}},
+    {"fn":"format","args":{"centimes":5,"locale":"ar"},"expect":{"value":"0,05\u00a0دج"}},
+    {"fn":"format","args":{"centimes":-5,"locale":"ar"},"expect":{"value":"\u200e-0,05\u00a0دج"}},
+    {"fn":"format","args":{"centimes":99999,"locale":"ar"},"expect":{"value":"999,99\u00a0دج"}},
+    {"fn":"format","args":{"centimes":123456,"locale":"ar","symbol":false},"expect":{"value":"1.234,56"}},
+    {"fn":"format","args":{"centimes":-123456,"locale":"ar"},"expect":{"value":"\u200e-1.234,56\u00a0دج"}},
+    {"fn":"format","args":{"centimes":-123456,"locale":"ar","symbol":false},"expect":{"value":"\u200e-1.234,56"}},
+    {"fn":"format","args":{"centimes":123456789,"locale":"ar"},"expect":{"value":"1.234.567,89\u00a0دج"}},
+    {"fn":"format","args":{"centimes":9007199254740991},"expect":{"value":"90\u202f071\u202f992\u202f547\u202f409,91\u00a0DA"},"npm":{"value":"90\u202f071\u202f992\u202f547\u202f409,90\u00a0DA"}},
+    {"fn":"format","args":{"centimes":-9007199254740991,"locale":"ar"},"expect":{"value":"\u200e-90.071.992.547.409,91\u00a0دج"},"npm":{"value":"\u200e-90.071.992.547.409,90\u00a0دج"}},
+    {"fn":"format","args":{"text":"-0"},"expect":{"value":"0,00\u00a0DA"},"npm":{"value":"-0,00\u00a0DA"}},
+    {"fn":"format","args":{"text":"-0","locale":"ar"},"expect":{"value":"0,00\u00a0دج"},"npm":{"value":"\u200e-0,00\u00a0دج"}}
+  ]
+}

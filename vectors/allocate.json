@@ -1,0 +1,35 @@
+{
+  "cases": [
+    {"fn":"allocate","args":{"centimes":100,"weights":["1","1","1"]},"expect":{"centimes":[34,33,33]}},
+    {"fn":"allocate","args":{"centimes":1000,"weights":["1","3"]},"expect":{"centimes":[250,750]}},
+    {"fn":"allocate","args":{"centimes":-100,"weights":["1","1","1"]},"expect":{"centimes":[-34,-33,-33]}},
+    {"fn":"allocate","args":{"centimes":100,"weights":[]},"expect":{"error":"INVALID_INPUT"}},
+    {"fn":"allocate","args":{"centimes":100,"weights":["0","0"]},"expect":{"error":"INVALID_INPUT"}},
+    {"fn":"allocate","args":{"centimes":100,"weights":["-1","2"]},"expect":{"error":"INVALID_INPUT"}},
+    {"fn":"split","args":{"centimes":100,"parts":3},"expect":{"centimes":[34,33,33]}},
+    {"fn":"split","args":{"centimes":100,"parts":1},"expect":{"centimes":[100]}},
+    {"fn":"split","args":{"centimes":100,"parts":0},"expect":{"error":"INVALID_INPUT"}},
+    {"fn":"allocate","args":{"centimes":1,"weights":["0","1","1"]},"expect":{"centimes":[1,0,0]}},
+    {"fn":"allocate","args":{"centimes":5,"weights":["1","1","1"]},"expect":{"centimes":[2,2,1]}},
+    {"fn":"allocate","args":{"centimes":100,"weights":["0","1"]},"expect":{"centimes":[0,100]}},
+    {"fn":"allocate","args":{"centimes":100,"weights":["5"]},"expect":{"centimes":[100]}},
+    {"fn":"allocate","args":{"centimes":0,"weights":["1","2"]},"expect":{"centimes":[0,0]}},
+    {"fn":"allocate","args":{"centimes":100,"weights":["0.5","0.5"]},"expect":{"centimes":[50,50]}},
+    {"fn":"allocate","args":{"centimes":100,"weights":["0.10","0.3"]},"expect":{"centimes":[25,75]}},
+    {"fn":"allocate","args":{"centimes":1000,"weights":["3","1"]},"expect":{"centimes":[750,250]}},
+    {"fn":"split","args":{"centimes":-100,"parts":3},"expect":{"centimes":[-34,-33,-33]}},
+    {"fn":"split","args":{"centimes":2,"parts":3},"expect":{"centimes":[1,1,0]}},
+    {"fn":"split","args":{"centimes":0,"parts":2},"expect":{"centimes":[0,0]}},
+    {"fn":"split","args":{"centimes":9007199254740991,"parts":2},"expect":{"centimes":[4503599627370496,4503599627370495]}},
+    {"fn":"allocate","args":{"centimes":6,"weights":["1.1","2.2","3.3"]},"expect":{"centimes":[1,2,3]},"npm":{"centimes":[2,2,2]}},
+    {"fn":"allocate","args":{"centimes":2,"weights":["0.1","0.2","0.3"]},"expect":{"centimes":[1,0,1]},"npm":{"centimes":[1,1,0]}},
+    {"fn":"allocate","args":{"centimes":999999999999685,"weights":["333","667"]},"expect":{"centimes":[332999999999896,666999999999789]},"npm":{"centimes":[332999999999895,666999999999790]}},
+    {"fn":"allocate","args":{"centimes":9007199254740991,"weights":["1","1","1"]},"expect":{"centimes":[3002399751580331,3002399751580330,3002399751580330]}},
+    {"fn":"allocate","args":{"centimes":-1,"weights":["0","1","1"]},"expect":{"centimes":[-1,0,0]},"npm":{"centimes":[-1,"-0","-0"]}},
+    {"fn":"allocate","args":{"centimes":-100,"weights":["0","1"]},"expect":{"centimes":[0,-100]},"npm":{"centimes":["-0",-100]}}
+  ],
+  "npm_only": [
+    {"fn":"split","args":{"centimes":100,"parts":-2},"expect":{"error":"INVALID_INPUT"}},
+    {"fn":"split","args":{"centimes":100,"parts":1.5},"expect":{"error":"INVALID_INPUT"}}
+  ]
+}
