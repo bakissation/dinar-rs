@@ -1,0 +1,27 @@
+[package]
+name = "dinar"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Abdelbaki Berkati"]
+license = "MIT"
+description = "Exact Algerian Dinar (DZD) money type: whole centimes, checked arithmetic, explicit rounding, lossless allocation, French and Arabic formatting"
+repository = "https://github.com/bakissation/dinar-rs"
+readme = "README.md"
+keywords = ["dinar", "dzd", "algeria", "money", "currency"]
+categories = ["finance"]
+include = ["/src", "/tests", "/vectors/*.json", "!/vectors/package*.json", "/README.md", "/LICENSE"]
+
+[dependencies]
+rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+proptest = { version = "1.11", default-features = false, features = ["std"] }
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+float_arithmetic = "deny"
