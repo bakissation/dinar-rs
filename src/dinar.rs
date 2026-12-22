@@ -1,0 +1,252 @@
+use core::cmp::Ordering;
+use core::fmt;
+
+use rust_decimal::Decimal;
+
+use crate::format::{self, Format};
+use crate::{MoneyError, parse};
+
+/// The largest whole number that JavaScript reads exactly, 2^53 - 1.
+const LIMIT: i64 = 9_007_199_254_740_991;
+
+/// An amount in Algerian dinars, held as a whole number of centimes (1 DA = 100 centimes).
+///
+/// It stays within plus or minus 9 007 199 254 740 991 centimes, so that an amount written to JSON
+/// is read exactly by JavaScript. There are no operators: every sum says that it can overflow.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Dinar(i64);
+
+/// What becomes of a fraction of a centime.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Rounding {
+    /// To the nearest, a half away from zero: 1.5 gives 2, -1.5 gives -2.
+    HalfUp,
+    /// To the nearest, a half to the even neighbour: 0.5 gives 0, 1.5 gives 2.
+    HalfEven,
+    /// Down, toward minus infinity.
+    Floor,
+    /// Up, toward plus infinity.
+    Ceil,
+}
+
+impl Dinar {
+    /// No money.
+    pub const ZERO: Self = Self(0);
+
+    /// An amount from centimes.
+    ///
+    /// # Errors
+    /// [`MoneyError::Overflow`] beyond the limit of the type.
+    pub const fn from_centimes(centimes: i64) -> Result<Self, MoneyError> {
+        if centimes < -LIMIT || centimes > LIMIT {
+            return Err(MoneyError::Overflow);
+        }
+        Ok(Self(centimes))
+    }
+
+    /// An amount from whole dinars.
+    ///
+    /// # Errors
+    /// [`MoneyError::Overflow`] beyond the limit of the type.
+    pub const fn from_dinars(dinars: i64) -> Result<Self, MoneyError> {
+        match dinars.checked_mul(100) {
+            Some(centimes) => Self::from_centimes(centimes),
+            None => Err(MoneyError::Overflow),
+        }
+    }
+
+    /// Reads what a person wrote: `1 234,56`, `1,234.56`, `5000 DA`, `٨٠٦٫٥`.
+    ///
+    /// The last `.` or `,` is the decimal separator, so `1.234` is 1.23 DA. Beyond two decimals the
+    /// third one rounds half up. Do not use it where a thousands separator may stand alone.
+    ///
+    /// # Errors
+    /// [`MoneyError::Parse`] when the text is not an amount, [`MoneyError::Overflow`] when it is too large.
+    pub fn parse(text: &str) -> Result<Self, MoneyError> {
+        parse::amount(text)
+    }
+
+    /// Reads `1234.5`, `1234.50` or `-1234`, and nothing looser: the pair of [`Dinar::to_decimal_string`].
+    ///
+    /// # Errors
+    /// [`MoneyError::Parse`] on any other form, [`MoneyError::Overflow`] when it is too large.
+    pub fn parse_decimal_string(text: &str) -> Result<Self, MoneyError> {
+        parse::decimal_string(text)
+    }
+
+    /// The amount in centimes.
+    #[must_use]
+    pub const fn centimes(self) -> i64 {
+        self.0
+    }
+
+    /// The sum of two amounts.
+    ///
+    /// # Errors
+    /// [`MoneyError::Overflow`] beyond the limit of the type.
+    pub const fn add(self, other: Self) -> Result<Self, MoneyError> {
+        Self::from_centimes(self.0 + other.0)
+    }
+
+    /// The difference of two amounts.
+    ///
+    /// # Errors
+    /// [`MoneyError::Overflow`] beyond the limit of the type.
+    pub const fn subtract(self, other: Self) -> Result<Self, MoneyError> {
+        Self::from_centimes(self.0 - other.0)
+    }
+
+    /// The amount times a factor, exact before the one rounding.
+    ///
+    /// # Errors
+    /// [`MoneyError::Overflow`] beyond the limit of the type.
+    pub fn multiply(self, factor: Decimal, rounding: Rounding) -> Result<Self, MoneyError> {
+        self.scale(factor.mantissa(), 10_u128.pow(factor.scale()), rounding)
+    }
+
+    /// The amount times `numerator / denominator`, for a ratio that no decimal holds, such as 100/119.
+    ///
+    /// # Errors
+    /// [`MoneyError::InvalidInput`] when the denominator is zero, [`MoneyError::Overflow`] beyond the limit
+    /// of the type.
+    pub fn multiply_ratio(
+        self,
+        numerator: i64,
+        denominator: i64,
+        rounding: Rounding,
+    ) -> Result<Self, MoneyError> {
+        if denominator == 0 {
+            return Err(MoneyError::InvalidInput);
+        }
+        let numerator = i128::from(numerator) * i128::from(denominator.signum());
+        self.scale(numerator, u128::from(denominator.unsigned_abs()), rounding)
+    }
+
+    /// A percentage of the amount: `percentage(19)` is 19 % of it.
+    ///
+    /// # Errors
+    /// [`MoneyError::Overflow`] beyond the limit of the type.
+    pub fn percentage(self, percent: Decimal, rounding: Rounding) -> Result<Self, MoneyError> {
+        self.scale(
+            percent.mantissa(),
+            100 * 10_u128.pow(percent.scale()),
+            rounding,
+        )
+    }
+
+    fn scale(
+        self,
+        numerator: i128,
+        denominator: u128,
+        rounding: Rounding,
+    ) -> Result<Self, MoneyError> {
+        let negative = (self.0 < 0) != (numerator < 0);
+        let (quotient, rest) =
+            multiply_divide(self.0.unsigned_abs(), numerator.unsigned_abs(), denominator)
+                .ok_or(MoneyError::Overflow)?;
+        let away_from_zero = match rounding {
+            Rounding::HalfUp => rest >= denominator - rest,
+            Rounding::HalfEven => match rest.cmp(&(denominator - rest)) {
+                Ordering::Less => false,
+                Ordering::Equal => quotient % 2 == 1,
+                Ordering::Greater => true,
+            },
+            Rounding::Floor => negative && rest > 0,
+            Rounding::Ceil => !negative && rest > 0,
+        };
+        let centimes = i64::try_from(quotient + u128::from(away_from_zero))
+            .map_err(|_| MoneyError::Overflow)?;
+        Self::from_centimes(if negative { -centimes } else { centimes })
+    }
+
+    /// The sum of any number of amounts. Only the total has to be within the limit of the type.
+    ///
+    /// # Errors
+    /// [`MoneyError::Overflow`] when the total is beyond it.
+    pub fn sum(items: impl IntoIterator<Item = Self>) -> Result<Self, MoneyError> {
+        let total: i128 = items.into_iter().map(|item| i128::from(item.0)).sum();
+        i64::try_from(total)
+            .map_err(|_| MoneyError::Overflow)
+            .and_then(Self::from_centimes)
+    }
+
+    /// The amount with the other sign.
+    #[must_use]
+    pub const fn negate(self) -> Self {
+        Self(-self.0)
+    }
+
+    /// The amount without its sign.
+    #[must_use]
+    pub const fn abs(self) -> Self {
+        Self(self.0.abs())
+    }
+
+    /// Whether this is no money.
+    #[must_use]
+    pub const fn is_zero(self) -> bool {
+        self.0 == 0
+    }
+
+    /// Whether this is more than zero.
+    #[must_use]
+    pub const fn is_positive(self) -> bool {
+        self.0 > 0
+    }
+
+    /// Whether this is less than zero.
+    #[must_use]
+    pub const fn is_negative(self) -> bool {
+        self.0 < 0
+    }
+
+    /// The amount for a reader: `1 234,56 DA`, with the no-break spaces of each locale.
+    #[must_use]
+    pub fn format(self, format: Format) -> String {
+        let mut text = String::new();
+        // A String never refuses a write.
+        let _ = format::write(self, format, &mut text);
+        text
+    }
+
+    /// The amount for a machine: `1234.50`, always two decimals, never `-0.00`.
+    #[must_use]
+    pub fn to_decimal_string(self) -> String {
+        format::decimal_string(self)
+    }
+}
+
+/// `amount * numerator / denominator` and what is left, exact although the product may need 180 bits.
+/// `None` when the quotient needs more than 128. The denominator is above zero and below 2^127.
+fn multiply_divide(amount: u64, numerator: u128, denominator: u128) -> Option<(u128, u128)> {
+    if let Some(product) = u128::from(amount).checked_mul(numerator) {
+        return Some((product / denominator, product % denominator));
+    }
+    let whole = (numerator / denominator).checked_mul(u128::from(amount))?;
+    let part = numerator % denominator;
+    // amount * part / denominator, one bit of the amount at a time, so that nothing passes 2^128.
+    let (mut quotient, mut rest) = (0, 0);
+    for bit in (0..u64::BITS).rev() {
+        quotient *= 2;
+        rest *= 2;
+        if rest >= denominator {
+            quotient += 1;
+            rest -= denominator;
+        }
+        if amount >> bit & 1 == 1 {
+            rest += part;
+            if rest >= denominator {
+                quotient += 1;
+                rest -= denominator;
+            }
+        }
+    }
+    Some((whole.checked_add(quotient)?, rest))
+}
+
+/// French, with the symbol: `1 234,56 DA`.
+impl fmt::Display for Dinar {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(&self.format(Format::default()))
+    }
+}
