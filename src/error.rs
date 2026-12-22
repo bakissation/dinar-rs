@@ -2,6 +2,7 @@ use core::fmt;
 
 /// Why an amount could not be made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MoneyError {
     /// The result is beyond plus or minus 9 007 199 254 740 991 centimes.
     Overflow,

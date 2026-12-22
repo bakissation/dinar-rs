@@ -1,5 +1,5 @@
 use core::cmp::Ordering;
-use core::fmt;
+use core::fmt::{self, Write as _};
 
 use rust_decimal::Decimal;
 
@@ -18,6 +18,7 @@ pub struct Dinar(i64);
 
 /// What becomes of a fraction of a centime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Rounding {
     /// To the nearest, a half away from zero: 1.5 gives 2, -1.5 gives -2.
     HalfUp,
@@ -98,6 +99,9 @@ impl Dinar {
 
     /// The amount times a factor, exact before the one rounding.
     ///
+    /// A quotient such as 1/3 is already cut when it becomes a `Decimal`: 300 centimes times it, rounded
+    /// down, is 99. Give the two whole numbers to [`Dinar::multiply_ratio`] instead.
+    ///
     /// # Errors
     /// [`MoneyError::Overflow`] beyond the limit of the type.
     pub fn multiply(self, factor: Decimal, rounding: Rounding) -> Result<Self, MoneyError> {
@@ -154,17 +158,22 @@ impl Dinar {
             Rounding::Floor => negative && rest > 0,
             Rounding::Ceil => !negative && rest > 0,
         };
-        let centimes = i64::try_from(quotient + u128::from(away_from_zero))
-            .map_err(|_| MoneyError::Overflow)?;
+        let centimes = quotient
+            .checked_add(u128::from(away_from_zero))
+            .and_then(|centimes| i64::try_from(centimes).ok())
+            .ok_or(MoneyError::Overflow)?;
         Self::from_centimes(if negative { -centimes } else { centimes })
     }
 
     /// Shares the amount by weight. The shares always add up to it: each is cut to the centime below,
     /// and the centimes left over go one by one to the first shares, whatever their weight.
     ///
+    /// Weights need no common total, so give them whole: `[1, 5]`, not the quotients `[1/6, 5/6]`, which
+    /// are already cut and move a centime.
+    ///
     /// # Errors
     /// [`MoneyError::InvalidInput`] without weights, with a negative one, when all are zero, or when
-    /// their total needs more than 38 digits.
+    /// their total needs more than 38 digits. A quotient such as 1/3 takes 28 of them for its decimals.
     pub fn allocate(self, weights: &[Decimal]) -> Result<Vec<Self>, MoneyError> {
         let weights: Vec<Decimal> = weights.iter().map(Decimal::normalize).collect();
         let scale = weights.iter().map(Decimal::scale).max().unwrap_or(0);
@@ -196,6 +205,8 @@ impl Dinar {
     }
 
     /// Shares the amount equally, the centimes left over going to the first shares.
+    ///
+    /// The list has `parts` entries of 8 bytes: bound a number that comes from outside.
     ///
     /// # Errors
     /// [`MoneyError::InvalidInput`] for no part at all.
@@ -304,10 +315,24 @@ fn multiply_divide(amount: u64, numerator: u128, denominator: u128) -> Option<(u
     Some((whole.checked_add(quotient)?, rest))
 }
 
-/// French, with the symbol: `1 234,56 DA`.
+/// French, with the symbol: `1 234,56 DA`. Always two decimals: a precision, as in `{:>15.2}`, changes nothing.
 impl fmt::Display for Dinar {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(&self.format(Format::default()))
+        let text = self.format(Format::default());
+        // `Formatter::pad` would cut the text at the precision.
+        let missing = f.width().unwrap_or(0).saturating_sub(text.chars().count());
+        let before = match f.align() {
+            Some(fmt::Alignment::Right) => missing,
+            Some(fmt::Alignment::Center) => missing / 2,
+            Some(fmt::Alignment::Left) | None => 0,
+        };
+        let fill = f.fill();
+        let write_fill =
+            |f: &mut fmt::Formatter<'_>, count| (0..count).try_for_each(|_| f.write_char(fill));
+
+        write_fill(f, before)?;
+        f.write_str(&text)?;
+        write_fill(f, missing - before)
     }
 }
 

@@ -2,7 +2,7 @@
 //
 //   node check.mjs            the pinned release: each case gives `expect`, or the `npm` value listed for it
 //   node check.mjs <module>   another build of the package: each case gives `expect`, listed differences included
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -99,4 +99,4 @@ async function main(path) {
   process.exitCode = faults.length === 0 ? 0 : 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv[2]);
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv[2]);

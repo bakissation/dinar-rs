@@ -121,6 +121,8 @@
     {"fn":"fromDinars","args":{"dinars":"806.5"},"expect":{"centimes":80650}},
     {"fn":"fromDinars","args":{"dinars":"0.1"},"expect":{"centimes":10}},
     {"fn":"fromDinars","args":{"dinars":"0.2"},"expect":{"centimes":20}},
+    {"fn":"fromDinars","args":{"dinars":"1e-7"},"expect":{"centimes":0},"npm":{"error":"PARSE_ERROR"}},
+    {"fn":"fromDinars","args":{"dinars":"1e21"},"expect":{"error":"OVERFLOW"},"npm":{"error":"PARSE_ERROR"}},
     {"fn":"toDinars","args":{"dinars":"806.5"},"expect":{"value":806.5}},
     {"fn":"multiply","args":{"centimes":100,"factor":"NaN","rounding":"half-up"},"expect":{"error":"INVALID_INPUT"}}
   ]

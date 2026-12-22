@@ -49,4 +49,4 @@ separator may stand alone in your input, check the text before you parse it.
 ## Who maintains it
 
 Built and maintained by **Abdelbaki Berkati**: [berkati.xyz](https://berkati.xyz), [@bakissation](https://github.com/bakissation).
-The TypeScript twin is [bakissation/dinar](https://github.com/bakissation/dinar). Licence: [MIT](./LICENSE).
+The TypeScript twin is [bakissation/dinar](https://github.com/bakissation/dinar). Licence: [MIT](https://github.com/bakissation/dinar-rs/blob/main/LICENSE).

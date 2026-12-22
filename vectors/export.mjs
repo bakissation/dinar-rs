@@ -97,6 +97,7 @@ const files = {
       parse('1 Dinar', 100),
       parse('5000 دينار', 500000),
       parse('5000 dzd', 500000),
+      parse('dinarsdinars5', 500),
       parse('DA', PARSE_ERROR),
       parse('10 euros', PARSE_ERROR),
       // Not amounts.
@@ -261,6 +262,8 @@ const files = {
       { fn: 'fromDinars', args: { dinars: '806.5' }, expect: centimes(80650) },
       { fn: 'fromDinars', args: { dinars: '0.1' }, expect: centimes(10) },
       { fn: 'fromDinars', args: { dinars: '0.2' }, expect: centimes(20) },
+      { fn: 'fromDinars', args: { dinars: '1e-7' }, expect: centimes(0) },
+      { fn: 'fromDinars', args: { dinars: '1e21' }, expect: OVERFLOW },
       { fn: 'toDinars', args: { dinars: '806.5' }, expect: { value: 806.5 } },
       multiply(100, 'NaN', 'half-up', INVALID_INPUT),
     ],
@@ -438,6 +441,8 @@ for (const [name, { cases, npm_only }] of Object.entries(files)) {
     if (right && !same(right, vector.expect)) {
       throw new Error(`${name}: exact is ${JSON.stringify(right)} for ${JSON.stringify(vector)}`);
     }
+  }
+  for (const vector of [...cases, ...(npm_only ?? [])]) {
     const got = answer(npm, vector);
     if (!same(got, vector.expect)) vector.npm = got;
   }

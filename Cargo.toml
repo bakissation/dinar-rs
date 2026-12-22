@@ -12,6 +12,9 @@ keywords = ["dinar", "dzd", "algeria", "money", "currency"]
 categories = ["finance"]
 include = ["/src", "/tests", "/vectors/*.json", "!/vectors/package*.json", "/README.md", "/LICENSE"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 serde = ["dep:serde"]
 

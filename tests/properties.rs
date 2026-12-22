@@ -121,6 +121,45 @@ fn halves_are_exact() {
     println!("{halves} halves");
 }
 
+/// The product of each is one rounding away from 2^128.
+#[test]
+fn the_last_rounding_can_overflow() {
+    let factor = |text: &str| text.parse::<Decimal>().unwrap();
+    let product = Dinar::from_centimes(163_461_922_715_233).unwrap();
+    let percentage = Dinar::from_centimes(2_755_398_969_364_463).unwrap();
+    let roundings = [Rounding::HalfUp, Rounding::HalfEven, Rounding::Ceil];
+    for rounding in roundings {
+        assert_eq!(
+            product.multiply(factor("2081722527598946345933687.3305"), rounding),
+            Err(MoneyError::Overflow)
+        );
+        assert_eq!(
+            percentage.percentage(factor("12349658641246610958201602.337"), rounding),
+            Err(MoneyError::Overflow)
+        );
+    }
+    assert_eq!(
+        product
+            .negate()
+            .multiply(factor("2081722527598946345933687.3305"), Rounding::Floor),
+        Err(MoneyError::Overflow)
+    );
+}
+
+#[test]
+fn a_precision_never_cuts_the_text() {
+    let amount = Dinar::from_centimes(123_456).unwrap();
+    let text = "1\u{202f}234,56\u{a0}DA";
+    assert_eq!(format!("{amount:.2}"), text);
+    assert_eq!(format!("{amount:.0}"), text);
+    // As a text is padded, precision or not.
+    assert_eq!(format!("{amount:>13}"), format!("{text:>13}"));
+    assert_eq!(format!("{amount:>13.2}"), format!("{text:>13}"));
+    assert_eq!(format!("{amount:*^16.2}"), format!("{text:*^16}"));
+    assert_eq!(format!("{amount:13}|"), format!("{text:13}|"));
+    assert_eq!(format!("{amount:3.1}"), text);
+}
+
 #[test]
 fn decimal_strings_are_strict() {
     let read = |text| Dinar::parse_decimal_string(text).map(Dinar::centimes);

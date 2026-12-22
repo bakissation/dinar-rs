@@ -4,6 +4,7 @@ use crate::Dinar;
 
 /// Whose separators and currency symbol to write. Digits are Western in both, as in Algeria.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Locale {
     /// `1 234,56 DA`
     #[default]

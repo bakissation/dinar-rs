@@ -55,6 +55,7 @@
     {"fn":"fromString","args":{"text":"1 Dinar"},"expect":{"centimes":100}},
     {"fn":"fromString","args":{"text":"5000 دينار"},"expect":{"centimes":500000}},
     {"fn":"fromString","args":{"text":"5000 dzd"},"expect":{"centimes":500000}},
+    {"fn":"fromString","args":{"text":"dinarsdinars5"},"expect":{"centimes":500}},
     {"fn":"fromString","args":{"text":"DA"},"expect":{"error":"PARSE_ERROR"}},
     {"fn":"fromString","args":{"text":"10 euros"},"expect":{"error":"PARSE_ERROR"}},
     {"fn":"fromString","args":{"text":"1e3"},"expect":{"error":"PARSE_ERROR"}},

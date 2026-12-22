@@ -97,14 +97,14 @@ fn plain(c: char) -> Option<char> {
 
 fn without_currency(mut text: &str) -> &str {
     loop {
-        let before = text;
         text = text.trim_matches(' ');
-        for word in CURRENCY {
-            text = text.strip_prefix(word).unwrap_or(text);
-            text = text.strip_suffix(word).unwrap_or(text);
-        }
-        if text == before {
-            return text;
+        // One word at a time, so that "dinars" is always tried before "dinar".
+        let rest = CURRENCY
+            .iter()
+            .find_map(|word| text.strip_prefix(word).or_else(|| text.strip_suffix(word)));
+        match rest {
+            Some(rest) => text = rest,
+            None => return text,
         }
     }
 }
