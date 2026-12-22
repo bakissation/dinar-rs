@@ -1,4 +1,4 @@
-//! An exact Algerian Dinar (DZD) money type.
+#![doc = include_str!("../README.md")]
 
 mod dinar;
 mod error;
