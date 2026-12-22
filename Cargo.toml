@@ -12,8 +12,12 @@ keywords = ["dinar", "dzd", "algeria", "money", "currency"]
 categories = ["finance"]
 include = ["/src", "/tests", "/vectors/*.json", "!/vectors/package*.json", "/README.md", "/LICENSE"]
 
+[features]
+serde = ["dep:serde"]
+
 [dependencies]
 rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
+serde = { version = "1", default-features = false, optional = true }
 
 [dev-dependencies]
 proptest = { version = "1.11", default-features = false, features = ["std"] }

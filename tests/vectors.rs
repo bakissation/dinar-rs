@@ -87,7 +87,7 @@ fn answer(function: &str, args: &Value) -> Result<Value, MoneyError> {
         "isPositive" => value(json!(amount()?.is_positive())),
         "isNegative" => value(json!(amount()?.is_negative())),
         "toString" => value(json!(amount()?.to_string())),
-        "toJSON" => value(json!(amount()?.centimes().to_string())),
+        "toJSON" => value(json!(to_json(amount()?))),
         "format" => {
             let amount = match args.get("text") {
                 Some(text) => Dinar::parse(text.as_str().unwrap())?,
@@ -105,4 +105,15 @@ fn answer(function: &str, args: &Value) -> Result<Value, MoneyError> {
         }
         _ => panic!("unknown function {function}"),
     })
+}
+
+#[cfg(feature = "serde")]
+fn to_json(amount: Dinar) -> String {
+    serde_json::to_string(&amount).unwrap()
+}
+
+/// Without the feature there is no JSON form; the number of centimes is what it would hold.
+#[cfg(not(feature = "serde"))]
+fn to_json(amount: Dinar) -> String {
+    amount.centimes().to_string()
 }

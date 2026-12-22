@@ -310,3 +310,20 @@ impl fmt::Display for Dinar {
         f.pad(&self.format(Format::default()))
     }
 }
+
+/// A whole number of centimes.
+#[cfg(feature = "serde")]
+impl serde::Serialize for Dinar {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_i64(self.0)
+    }
+}
+
+/// A whole number of centimes, refused beyond the limit of the type.
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for Dinar {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let centimes = i64::deserialize(deserializer)?;
+        Self::from_centimes(centimes).map_err(serde::de::Error::custom)
+    }
+}
