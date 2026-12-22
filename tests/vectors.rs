@@ -7,7 +7,7 @@ use std::path::Path;
 use dinar::{Decimal, Dinar, Format, Locale, MoneyError, Rounding};
 use serde_json::{Value, json};
 
-const FILES: [&str; 3] = ["parse", "arithmetic", "format"];
+const FILES: [&str; 4] = ["parse", "arithmetic", "allocate", "format"];
 
 #[test]
 fn every_case() {
@@ -42,6 +42,10 @@ fn answer(function: &str, args: &Value) -> Result<Value, MoneyError> {
         mode => panic!("unknown rounding {mode}"),
     };
     let one = |amount: Dinar| json!({ "centimes": amount.centimes() });
+    let all = |amounts: Vec<Dinar>| {
+        let centimes: Vec<i64> = amounts.into_iter().map(Dinar::centimes).collect();
+        json!({ "centimes": centimes })
+    };
     let value = |value: Value| json!({ "value": value });
 
     Ok(match function {
@@ -64,6 +68,11 @@ fn answer(function: &str, args: &Value) -> Result<Value, MoneyError> {
             let items = items.map(|item| Dinar::from_centimes(item.as_i64().unwrap()));
             one(Dinar::sum(items.collect::<Result<Vec<_>, _>>()?)?)
         }
+        "allocate" => {
+            let weights = args["weights"].as_array().unwrap().iter().map(decimal);
+            all(amount()?.allocate(&weights.collect::<Vec<_>>())?)
+        }
+        "split" => all(amount()?.split(whole("parts").try_into().unwrap())?),
         "compare" => value(json!(match amount()?.cmp(&other()?) {
             Ordering::Less => -1,
             Ordering::Equal => 0,

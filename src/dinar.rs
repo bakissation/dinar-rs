@@ -159,6 +159,66 @@ impl Dinar {
         Self::from_centimes(if negative { -centimes } else { centimes })
     }
 
+    /// Shares the amount by weight. The shares always add up to it: each is cut to the centime below,
+    /// and the centimes left over go one by one to the first shares, whatever their weight.
+    ///
+    /// # Errors
+    /// [`MoneyError::InvalidInput`] without weights, with a negative one, when all are zero, or when
+    /// their total needs more than 38 digits.
+    pub fn allocate(self, weights: &[Decimal]) -> Result<Vec<Self>, MoneyError> {
+        let weights: Vec<Decimal> = weights.iter().map(Decimal::normalize).collect();
+        let scale = weights.iter().map(Decimal::scale).max().unwrap_or(0);
+        let mut parts = Vec::with_capacity(weights.len());
+        let mut total = 0_i128;
+        for weight in &weights {
+            let part = 10_i128
+                .checked_pow(scale - weight.scale())
+                .and_then(|power| weight.mantissa().checked_mul(power))
+                .filter(|part| *part >= 0)
+                .ok_or(MoneyError::InvalidInput)?;
+            total = total.checked_add(part).ok_or(MoneyError::InvalidInput)?;
+            parts.push(part.unsigned_abs());
+        }
+        if total == 0 {
+            return Err(MoneyError::InvalidInput);
+        }
+
+        let amount = self.0.unsigned_abs();
+        let mut shares = Vec::with_capacity(parts.len());
+        for part in parts {
+            let share = multiply_divide(amount, part, total.unsigned_abs())
+                .and_then(|(share, _)| i64::try_from(share).ok())
+                .ok_or(MoneyError::Overflow)?;
+            shares.push(share);
+        }
+        let left = self.0.abs() - shares.iter().sum::<i64>();
+        Ok(self.signed(shares, left))
+    }
+
+    /// Shares the amount equally, the centimes left over going to the first shares.
+    ///
+    /// # Errors
+    /// [`MoneyError::InvalidInput`] for no part at all.
+    pub fn split(self, parts: u32) -> Result<Vec<Self>, MoneyError> {
+        if parts == 0 {
+            return Err(MoneyError::InvalidInput);
+        }
+        let amount = self.0.abs();
+        let share = amount / i64::from(parts);
+        let shares = (0..parts).map(|_| share);
+        Ok(self.signed(shares, amount % i64::from(parts)))
+    }
+
+    /// Hands out the centimes left over, then gives the shares the sign of the amount.
+    fn signed(self, shares: impl IntoIterator<Item = i64>, left: i64) -> Vec<Self> {
+        let extra = (0..left).map(|_| 1).chain(core::iter::repeat(0));
+        shares
+            .into_iter()
+            .zip(extra)
+            .map(|(share, one)| Self((share + one) * self.0.signum()))
+            .collect()
+    }
+
     /// The sum of any number of amounts. Only the total has to be within the limit of the type.
     ///
     /// # Errors

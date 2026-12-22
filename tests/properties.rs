@@ -10,8 +10,34 @@ fn amount() -> impl Strategy<Value = Dinar> {
         .prop_map(|centimes| Dinar::from_centimes(centimes).unwrap())
 }
 
+fn weights() -> impl Strategy<Value = Vec<Decimal>> {
+    prop::collection::vec((0_i64..=1_000_000, 0_u32..=6), 1..40)
+        .prop_map(|weights| {
+            weights
+                .into_iter()
+                .map(|(n, scale)| Decimal::new(n, scale))
+                .collect()
+        })
+        .prop_filter("one weight above zero", |weights: &Vec<Decimal>| {
+            weights.iter().any(|weight| !weight.is_zero())
+        })
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn shares_add_up(amount in amount(), weights in weights(), parts in 1_u32..500) {
+        let shares = amount.allocate(&weights).unwrap();
+        prop_assert_eq!(shares.len(), weights.len());
+        prop_assert_eq!(Dinar::sum(shares), Ok(amount));
+
+        let shares = amount.split(parts).unwrap();
+        prop_assert_eq!(shares.len(), usize::try_from(parts).unwrap());
+        let first = shares[0].centimes();
+        prop_assert!(shares.iter().all(|share| (first - share.centimes()).abs() <= 1));
+        prop_assert_eq!(Dinar::sum(shares), Ok(amount));
+    }
 
     #[test]
     fn text_round_trips(amount in amount()) {
@@ -159,4 +185,13 @@ fn a_constant_amount_is_checked_by_the_compiler() {
     assert_eq!(FEE.centimes(), 150_000);
     assert_eq!(Dinar::from_dinars(i64::MAX), Err(MoneyError::Overflow));
     assert_eq!(Dinar::from_centimes(i64::MIN), Err(MoneyError::Overflow));
+}
+
+#[test]
+fn weights_out_of_reach_are_refused() {
+    let widest = [Decimal::MAX, Decimal::new(1, 28)];
+    let amount = Dinar::from_centimes(100).unwrap();
+    assert_eq!(amount.allocate(&widest), Err(MoneyError::InvalidInput));
+    let shares = amount.allocate(&[Decimal::MAX, Decimal::MAX]).unwrap();
+    assert_eq!(Dinar::sum(shares), Ok(amount));
 }
