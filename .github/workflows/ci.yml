@@ -39,6 +39,6 @@ jobs:
           npm --prefix vectors ci
           node vectors/export.mjs
           git diff --exit-code vectors
-          node vectors/check.mjs
+          npm --prefix vectors run check
 
       - run: cargo publish --dry-run --locked

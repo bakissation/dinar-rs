@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node check.mjs",
+    "check": "node check.mjs && node check.mjs node_modules/dinar-2/dist/index.js",
     "export": "node export.mjs"
   },
   "dependencies": {
-    "@bakissation/dinar": "1.1.0"
+    "@bakissation/dinar": "1.1.0",
+    "dinar-2": "npm:@bakissation/dinar@2.0.0"
   }
 }
