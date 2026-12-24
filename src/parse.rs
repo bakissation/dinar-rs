@@ -78,7 +78,8 @@ fn plain(c: char) -> Option<char> {
         '\u{200e}' | '\u{200f}' | '\u{61c}' => None,
         '٠'..='٩' => ascii_digit('٠'),
         '۰'..='۹' => ascii_digit('۰'),
-        '٫' => Some(','),
+        // The decimal sign of Arabic, and the comma that an Arabic keyboard gives in its place.
+        '٫' | '،' => Some(','),
         '٬' => Some(' '),
         // The spaces of JavaScript, which are not those of `char::is_whitespace`.
         '\t'..='\r'

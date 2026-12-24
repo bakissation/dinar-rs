@@ -6,7 +6,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const FILES = ['parse', 'arithmetic', 'allocate', 'format'];
+export const FILES = ['parse', 'arithmetic', 'allocate', 'format', 'words'];
 
 const CENTIMES = new Set([
   'fromCentimes', 'fromDinars', 'fromString', 'add', 'subtract', 'multiply', 'multiplyRatio',
@@ -41,7 +41,9 @@ function call({ Dinar }, { fn, args }) {
       return amount().split(args.parts);
     case 'format':
       return ('text' in args ? Dinar.fromString(args.text) : amount())
-        .format({ locale: args.locale, symbol: args.symbol });
+        .format({ locale: args.locale, symbol: args.symbol, group: args.group });
+    case 'inWords':
+      return amount().inWords({ locale: args.locale });
     case 'toString':
       return String(amount());
     case 'toJSON':
@@ -59,8 +61,8 @@ function call({ Dinar }, { fn, args }) {
 
 /** What a build of the npm package answers, in the form of `expect`. */
 export function answer(npm, vector) {
-  if (vector.fn === 'multiplyRatio' && !('multiplyRatio' in npm.Dinar.prototype)) {
-    return { missing: 'multiplyRatio' };
+  if (['multiplyRatio', 'inWords'].includes(vector.fn) && !(vector.fn in npm.Dinar.prototype)) {
+    return { missing: vector.fn };
   }
   let result;
   try {

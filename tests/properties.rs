@@ -1,6 +1,6 @@
 //! What holds for every amount.
 
-use dinar::{Decimal, Dinar, Format, Locale, MoneyError, Rounding};
+use dinar::{Decimal, Dinar, Format, Group, Locale, MoneyError, Rounding};
 use proptest::prelude::*;
 
 const LIMIT: i64 = 9_007_199_254_740_991;
@@ -45,7 +45,9 @@ proptest! {
         prop_assert_eq!(Dinar::parse(&amount.to_decimal_string()), Ok(amount));
         prop_assert_eq!(Dinar::parse(&amount.to_string()), Ok(amount));
         for (locale, symbol) in [(Locale::Fr, false), (Locale::Ar, true), (Locale::Ar, false)] {
-            prop_assert_eq!(Dinar::parse(&amount.format(Format { locale, symbol })), Ok(amount));
+            for group in [Group::OfLocale, Group::NarrowSpace, Group::FullStop] {
+                prop_assert_eq!(Dinar::parse(&amount.format(Format { locale, symbol, group })), Ok(amount));
+            }
         }
     }
 

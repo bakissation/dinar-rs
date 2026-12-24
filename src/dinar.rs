@@ -4,7 +4,7 @@ use core::fmt::{self, Write as _};
 use rust_decimal::Decimal;
 
 use crate::format::{self, Format};
-use crate::{MoneyError, parse};
+use crate::{Locale, MoneyError, parse, words};
 
 /// The largest whole number that JavaScript reads exactly, 2^53 - 1.
 const LIMIT: i64 = 9_007_199_254_740_991;
@@ -278,6 +278,16 @@ impl Dinar {
         // A String never refuses a write.
         let _ = format::write(self, format, &mut text);
         text
+    }
+
+    /// The amount said in words, for a document that closes it against an addition: `mille deux cents dinars et
+    /// quatre-vingts centimes`, `ألف ومائتا دينار وثمانون سنتيما`.
+    ///
+    /// The centimes are always said, and a sentence can start with it: the first letter is small. French follows the
+    /// spelling before 1990, Arabic is in the nominative without vowel marks.
+    #[must_use]
+    pub fn in_words(self, locale: Locale) -> String {
+        words::say(self, locale)
     }
 
     /// The amount for a machine: `1234.50`, always two decimals, never `-0.00`.

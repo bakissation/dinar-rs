@@ -29,6 +29,11 @@ const sum = (items, value) => ({ fn: 'sum', args: { items }, expect: expected(va
 const allocate = (c, weights, value) => ({ fn: 'allocate', args: { centimes: c, weights }, expect: expected(value) });
 const split = (c, parts, value) => ({ fn: 'split', args: { centimes: c, parts }, expect: expected(value) });
 const format = (args, value) => ({ fn: 'format', args, expect: { value } });
+const words = (text, locale, value) =>
+  ({ fn: 'inWords', args: { centimes: Number(text.replace('.', '')), locale }, expect: { value } });
+const both = (text, fr, ar) => [words(text, 'fr', fr), words(text, 'ar', ar)];
+/** An amount of the Journal officiel, whose texts give whole dinars and say no centime. */
+const official = (dinars, ar, source) => ({ ...words(`${dinars}.00`, 'ar', `${ar} وصفر سنتيم`), source });
 
 const NARROW = '\u202f';
 const NBSP = '\u00a0';
@@ -64,6 +69,15 @@ const files = {
       parse('9'.repeat(20), OVERFLOW),
       // The last separator is the decimal one, whatever it looks like.
       parse('1.234', 123),
+      parse('24.000', 2400),
+      // The comma of an Arabic keyboard.
+      parse('1234،56', 123456),
+      parse('١٢٣٤،٥', 123450),
+      parse('1،234،56', 123456),
+      parse('1.234،56', 123456),
+      parse('،5', 50),
+      parse('،', PARSE_ERROR),
+      parse('1.234،567.89', PARSE_ERROR),
       parse('1,234', 123),
       parse('1,2,3', 1230),
       parse('12.3.4', 12340),
@@ -335,12 +349,93 @@ const files = {
       format({ centimes: -123456, locale: 'ar' }, `${LRM}-1.234,56${NBSP}دج`),
       format({ centimes: -123456, locale: 'ar', symbol: false }, `${LRM}-1.234,56`),
       format({ centimes: 123456789, locale: 'ar' }, `1.234.567,89${NBSP}دج`),
+      // The group sign of one's choice: a page in both languages has one column of amounts.
+      format({ centimes: 123456, locale: 'ar', group: 'narrow-space' }, `1${NARROW}234,56${NBSP}دج`),
+      format({ centimes: 123456, locale: 'fr', group: 'narrow-space' }, `1${NARROW}234,56${NBSP}DA`),
+      format({ centimes: 123456, locale: 'fr', group: 'full-stop' }, `1.234,56${NBSP}DA`),
+      format({ centimes: 123456, locale: 'ar', group: 'full-stop' }, `1.234,56${NBSP}دج`),
+      format({ centimes: 123456, locale: 'ar', group: 'locale' }, `1.234,56${NBSP}دج`),
+      format({ centimes: -5000, locale: 'ar', group: 'narrow-space' }, `${LRM}-50,00${NBSP}دج`),
+      format({ centimes: -5000, locale: 'fr', group: 'narrow-space' }, `-50,00${NBSP}DA`),
+      format({ centimes: 100, locale: 'ar', group: 'narrow-space' }, `1,00${NBSP}دج`),
+      format({ centimes: -123456789, locale: 'ar', group: 'narrow-space', symbol: false }, `${LRM}-1${NARROW}234${NARROW}567,89`),
       // The bound.
       format({ centimes: MAX }, `90${NARROW}071${NARROW}992${NARROW}547${NARROW}409,91${NBSP}DA`),
       format({ centimes: -MAX, locale: 'ar' }, `${LRM}-90.071.992.547.409,91${NBSP}دج`),
       // Minus zero.
       format({ text: '-0' }, `0,00${NBSP}DA`),
       format({ text: '-0', locale: 'ar' }, `0,00${NBSP}دج`),
+    ],
+  },
+  words: {
+    cases: [
+      // Amounts that the Journal officiel says in words.
+      official(24000, 'أربعة وعشرون ألف دينار', 'JO 1/2026 p. 7'),
+      official(3196000000, 'ثلاثة ملايير ومائة وستة وتسعون مليون دينار', 'JO 1/2026 p. 5'),
+      official(24596442000, 'أربعة وعشرون مليارا وخمسمائة وستة وتسعون مليونا وأربعمائة واثنان وأربعون ألف دينار', 'JO 1/2026 p. 5'),
+      official(404400000, 'أربعمائة وأربعة ملايين وأربعمائة ألف دينار', 'JO 1/2026 p. 6'),
+      official(34163206000, 'أربعة وثلاثون مليارا ومائة وثلاثة وستون مليونا ومائتان وستة آلاف دينار', 'JO 1/2026 p. 7'),
+      official(2884000000, 'ملياران وثمانمائة وأربعة وثمانون مليون دينار', 'JO 77/2026 p. 5'),
+      official(63926000, 'ثلاثة وستون مليونا وتسعمائة وستة وعشرون ألف دينار', 'JO 77/2026 p. 6'),
+      official(9142024239, 'تسعة ملايير ومائة واثنان وأربعون مليونا وأربعة وعشرون ألفا ومائتان وتسعة وثلاثون دينارا', 'JO 77/2026 p. 7'),
+      official(2448901201000, 'ألفان وأربعمائة وثمانية وأربعون مليارا وتسعمائة وواحد مليون ومائتان وواحد ألف دينار', 'JO 100/2021 p. 58'),
+      official(3546900172000, 'ثلاثة آلاف وخمسمائة وستة وأربعون مليارا وتسعمائة مليون ومائة واثنان وسبعون ألف دينار', 'JO 100/2021 p. 57'),
+      official(6311532437000, 'ستة آلاف وثلاثمائة وأحد عشر مليارا وخمسمائة واثنان وثلاثون مليونا وأربعمائة وسبعة وثلاثون ألف دينار', 'JO 100/2021 p. 57'),
+      official(300000000000, 'ثلاثمائة مليار دينار', 'JO 100/2021 p. 60'),
+      official(200000, 'مائتا ألف دينار', 'JO 100/2021 p. 49'),
+      official(4000000, 'أربعة ملايين دينار', 'JO 100/2021 p. 21'),
+      official(10000, 'عشرة آلاف دينار', 'JO 100/2021 p. 49'),
+      official(400, 'أربعمائة دينار', 'JO 100/2021 p. 10'),
+      official(10, 'عشرة دنانير', 'JO 100/2021 p. 54'),
+      official(1, 'دينار واحد', 'JO 100/2021 p. 59'),
+      // Worked by hand from the rules of each language.
+      ...both('0.00', 'zéro dinar et zéro centime', 'صفر دينار وصفر سنتيم'),
+      words('1.00', 'fr', 'un dinar et zéro centime'),
+      ...both('1.50', 'un dinar et cinquante centimes', 'دينار واحد وخمسون سنتيما'),
+      ...both('2.00', 'deux dinars et zéro centime', 'ديناران وصفر سنتيم'),
+      ...both('11.00', 'onze dinars et zéro centime', 'أحد عشر دينارا وصفر سنتيم'),
+      ...both('21.00', 'vingt et un dinars et zéro centime', 'واحد وعشرون دينارا وصفر سنتيم'),
+      ...both('103.03', 'cent trois dinars et trois centimes', 'مائة وثلاثة دنانير وثلاثة سنتيمات'),
+      ...both('200.75', 'deux cents dinars et soixante-quinze centimes', 'مائتا دينار وخمسة وسبعون سنتيما'),
+      ...both('1100.11', 'mille cent dinars et onze centimes', 'ألف ومائة دينار وأحد عشر سنتيما'),
+      ...both('1200.80', 'mille deux cents dinars et quatre-vingts centimes', 'ألف ومائتا دينار وثمانون سنتيما'),
+      ...both('15300.00', 'quinze mille trois cents dinars et zéro centime', 'خمسة عشر ألفا وثلاثمائة دينار وصفر سنتيم'),
+      words('24000.00', 'fr', 'vingt-quatre mille dinars et zéro centime'),
+      ...both('71281.94', 'soixante et onze mille deux cent quatre-vingt-un dinars et quatre-vingt-quatorze centimes', 'واحد وسبعون ألفا ومائتان وواحد وثمانون دينارا وأربعة وتسعون سنتيما'),
+      ...both('80045.00', 'quatre-vingt mille quarante-cinq dinars et zéro centime', 'ثمانون ألفا وخمسة وأربعون دينارا وصفر سنتيم'),
+      ...both('180200.00', 'cent quatre-vingt mille deux cents dinars et zéro centime', 'مائة وثمانون ألفا ومائتا دينار وصفر سنتيم'),
+      ...both('200500.00', 'deux cent mille cinq cents dinars et zéro centime', 'مائتا ألف وخمسمائة دينار وصفر سنتيم'),
+      ...both('299999.99', 'deux cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf dinars et quatre-vingt-dix-neuf centimes', 'مائتان وتسعة وتسعون ألفا وتسعمائة وتسعة وتسعون دينارا وتسعة وتسعون سنتيما'),
+      ...both('1000000.00', 'un million de dinars et zéro centime', 'مليون دينار وصفر سنتيم'),
+      ...both('1234567.89', 'un million deux cent trente-quatre mille cinq cent soixante-sept dinars et quatre-vingt-neuf centimes', 'مليون ومائتان وأربعة وثلاثون ألفا وخمسمائة وسبعة وستون دينارا وتسعة وثمانون سنتيما'),
+      ...both('-1500.00', 'moins mille cinq cents dinars et zéro centime', 'ناقص ألف وخمسمائة دينار وصفر سنتيم'),
+      // Each class of number once.
+      ...both('0.01', 'zéro dinar et un centime', 'صفر دينار وسنتيم واحد'),
+      ...both('-0.02', 'moins zéro dinar et deux centimes', 'ناقص صفر دينار وسنتيمان'),
+      ...both('3.10', 'trois dinars et dix centimes', 'ثلاثة دنانير وعشرة سنتيمات'),
+      ...both('12.17', 'douze dinars et dix-sept centimes', 'اثنا عشر دينارا وسبعة عشر سنتيما'),
+      ...both('70.71', 'soixante-dix dinars et soixante et onze centimes', 'سبعون دينارا وواحد وسبعون سنتيما'),
+      ...both('80.00', 'quatre-vingts dinars et zéro centime', 'ثمانون دينارا وصفر سنتيم'),
+      ...both('81.91', 'quatre-vingt-un dinars et quatre-vingt-onze centimes', 'واحد وثمانون دينارا وواحد وتسعون سنتيما'),
+      ...both('90.22', 'quatre-vingt-dix dinars et vingt-deux centimes', 'تسعون دينارا واثنان وعشرون سنتيما'),
+      ...both('100.00', 'cent dinars et zéro centime', 'مائة دينار وصفر سنتيم'),
+      ...both('101.00', 'cent un dinars et zéro centime', 'مائة وواحد دينار وصفر سنتيم'),
+      ...both('102.00', 'cent deux dinars et zéro centime', 'مائة واثنان دينار وصفر سنتيم'),
+      ...both('280.00', 'deux cent quatre-vingts dinars et zéro centime', 'مائتان وثمانون دينارا وصفر سنتيم'),
+      ...both('1000.00', 'mille dinars et zéro centime', 'ألف دينار وصفر سنتيم'),
+      ...both('1001.00', 'mille un dinars et zéro centime', 'ألف وواحد دينار وصفر سنتيم'),
+      ...both('2000.00', 'deux mille dinars et zéro centime', 'ألفا دينار وصفر سنتيم'),
+      ...both('2200.00', 'deux mille deux cents dinars et zéro centime', 'ألفان ومائتا دينار وصفر سنتيم'),
+      ...both('2000000.00', 'deux millions de dinars et zéro centime', 'مليونا دينار وصفر سنتيم'),
+      ...both('1200000.00', 'un million deux cent mille dinars et zéro centime', 'مليون ومائتا ألف دينار وصفر سنتيم'),
+      ...both('80000000.00', 'quatre-vingts millions de dinars et zéro centime', 'ثمانون مليون دينار وصفر سنتيم'),
+      ...both('200000000.00', 'deux cents millions de dinars et zéro centime', 'مائتا مليون دينار وصفر سنتيم'),
+      ...both('1000000000.00', 'un milliard de dinars et zéro centime', 'مليار دينار وصفر سنتيم'),
+      // A thousand right before a milliard is before a noun too.
+      ...both('2000000000000.00', 'deux mille milliards de dinars et zéro centime', 'ألفا مليار دينار وصفر سنتيم'),
+      ...both('24000000000000.00', 'vingt-quatre mille milliards de dinars et zéro centime', 'أربعة وعشرون ألف مليار دينار وصفر سنتيم'),
+      // The bound.
+      ...both('90071992547409.91', 'quatre-vingt-dix mille soixante et onze milliards neuf cent quatre-vingt-douze millions cinq cent quarante-sept mille quatre cent neuf dinars et quatre-vingt-onze centimes', 'تسعون ألفا وواحد وسبعون مليارا وتسعمائة واثنان وتسعون مليونا وخمسمائة وسبعة وأربعون ألفا وأربعمائة وتسعة دنانير وواحد وتسعون سنتيما'),
     ],
   },
 };
@@ -419,8 +514,10 @@ function exact({ fn, args }) {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       }).format(text);
+      const group = { 'narrow-space': NARROW, 'full-stop': '.' }[args.group];
+      const grouped = group ? number.replace(/(?<=\d)[.\u202f](?=\d{3})/g, group) : number;
       const symbol = args.locale === 'ar' ? 'دج' : 'DA';
-      return { value: args.symbol === false ? number : `${number}${NBSP}${symbol}` };
+      return { value: args.symbol === false ? grouped : `${grouped}${NBSP}${symbol}` };
     }
     default: return undefined;
   }
