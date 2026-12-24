@@ -58,7 +58,7 @@ impl Dinar {
 
     /// Reads what a person wrote: `1 234,56`, `1,234.56`, `5000 DA`, `٨٠٦٫٥`.
     ///
-    /// The last `.` or `,` is the decimal separator, so `1.234` is 1.23 DA. Beyond two decimals the
+    /// The last `.`, `,` or `،` is the decimal separator, so `1.234` is 1.23 DA. Beyond two decimals the
     /// third one rounds half up. Do not use it where a thousands separator may stand alone.
     ///
     /// # Errors

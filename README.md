@@ -48,7 +48,7 @@ fn main() -> Result<(), MoneyError> {
 }
 ```
 
-`Dinar::parse` takes the last `.` or `,` for the decimal separator, so `1.234` is 1.23 DA. When a thousands
+`Dinar::parse` takes the last `.`, `,` or `،` for the decimal separator, so `1.234` is 1.23 DA. When a thousands
 separator may stand alone in your input, check the text before you parse it.
 
 ## Who maintains it

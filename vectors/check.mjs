@@ -1,7 +1,8 @@
 // Runs every vector on the npm package.
 //
-//   node check.mjs            the pinned release: each case gives `expect`, or the `npm` value listed for it
-//   node check.mjs <module>   another build of the package: each case gives `expect`, listed differences included
+//   node check.mjs                       the pinned release: `expect`, or the `npm` value listed for the case
+//   node check.mjs <module>              another build: `expect`, listed differences included
+//   node check.mjs <module> --released   a release that lacks what came after it: `expect` or the `npm` value
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -78,7 +79,7 @@ export function answer(npm, vector) {
 
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-async function main(path) {
+async function main(path, isReleased) {
   const npm = await import(path ? pathToFileURL(resolve(path)).href : '@bakissation/dinar');
   const faults = [];
   let listed = 0;
@@ -90,7 +91,7 @@ async function main(path) {
       if (known) listed += 1;
       if (known && same(got, vector.expect)) {
         faults.push(`${file}: a listed difference is gone: ${JSON.stringify(vector)}`);
-      } else if (!same(got, known ? vector.npm : vector.expect)) {
+      } else if (!same(got, known ? vector.npm : vector.expect) && !(isReleased && same(got, vector.npm))) {
         faults.push(`${file}: got ${JSON.stringify(got)} for ${JSON.stringify(vector)}`);
       }
     }
@@ -101,4 +102,6 @@ async function main(path) {
   process.exitCode = faults.length === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv[2]);
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main(process.argv[2], process.argv[3] === '--released');
+}
