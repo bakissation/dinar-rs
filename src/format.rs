@@ -13,6 +13,19 @@ pub enum Locale {
     Ar,
 }
 
+/// The sign between groups of three digits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Group {
+    /// The one of the locale: a narrow no-break space in French, a full stop in Arabic.
+    #[default]
+    OfLocale,
+    /// `1 234,56` in both languages, for a page that holds the two.
+    NarrowSpace,
+    /// `1.234,56` in both languages.
+    FullStop,
+}
+
 /// How [`Dinar::format`] writes an amount. The default is French with the symbol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Format {
@@ -20,6 +33,8 @@ pub struct Format {
     pub locale: Locale,
     /// Whether the currency symbol follows the number.
     pub symbol: bool,
+    /// Between the thousands.
+    pub group: Group,
 }
 
 impl Default for Format {
@@ -27,6 +42,7 @@ impl Default for Format {
         Self {
             locale: Locale::Fr,
             symbol: true,
+            group: Group::OfLocale,
         }
     }
 }
@@ -41,6 +57,11 @@ pub(crate) fn write(amount: Dinar, format: Format, out: &mut impl fmt::Write) ->
     let (group, symbol) = match format.locale {
         Locale::Fr => (NARROW_NO_BREAK_SPACE, "DA"),
         Locale::Ar => ('.', "دج"),
+    };
+    let group = match format.group {
+        Group::OfLocale => group,
+        Group::NarrowSpace => NARROW_NO_BREAK_SPACE,
+        Group::FullStop => '.',
     };
     if amount.is_negative() {
         if format.locale == Locale::Ar {

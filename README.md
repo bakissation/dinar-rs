@@ -6,6 +6,7 @@ operation that can overflow says so, and every fraction of a centime is rounded 
 - **Exact**: percentages, factors and ratios are computed on integers. 29 % of 0.50 DA is 0.15 DA, not the 0.14 of floating point.
 - **Lossless sharing**: `allocate` and `split` always add up to the amount you started from.
 - **French and Arabic**: writes `1 234,56 DA` and `1.234,56 دج`, reads both, Arabic digits included.
+- **In words**: `mille deux cents dinars et quatre-vingts centimes`, `ألف ومائتا دينار وثمانون سنتيما`.
 - **Safe with JavaScript**: amounts stay within what a JSON number holds exactly, and the test vectors are shared with the npm package [`@bakissation/dinar`](https://www.npmjs.com/package/@bakissation/dinar).
 
 ## Quick setup
@@ -25,8 +26,12 @@ fn main() -> Result<(), MoneyError> {
     assert_eq!(total.to_decimal_string(), "1785.00");
     assert_eq!(total.to_string(), "1\u{202f}785,00\u{a0}DA");
     assert_eq!(
-        total.format(Format { locale: Locale::Ar, symbol: false }),
+        total.format(Format { locale: Locale::Ar, symbol: false, ..Format::default() }),
         "1.785,00",
+    );
+    assert_eq!(
+        total.in_words(Locale::Fr),
+        "mille sept cent quatre-vingt-cinq dinars et zéro centime",
     );
 
     // Back to the amount before tax: 100/119, a ratio that no decimal holds.
@@ -43,7 +48,7 @@ fn main() -> Result<(), MoneyError> {
 }
 ```
 
-`Dinar::parse` takes the last `.` or `,` for the decimal separator, so `1.234` is 1.23 DA. When a thousands
+`Dinar::parse` takes the last `.`, `,` or `،` for the decimal separator, so `1.234` is 1.23 DA. When a thousands
 separator may stand alone in your input, check the text before you parse it.
 
 ## Who maintains it

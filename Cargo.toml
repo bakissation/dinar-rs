@@ -1,6 +1,6 @@
 [package]
 name = "dinar"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 authors = ["Abdelbaki Berkati"]
@@ -10,7 +10,7 @@ repository = "https://github.com/bakissation/dinar-rs"
 readme = "README.md"
 keywords = ["dinar", "dzd", "algeria", "money", "currency"]
 categories = ["finance"]
-include = ["/src", "/tests", "/vectors/*.json", "!/vectors/package*.json", "/README.md", "/LICENSE"]
+include = ["/src", "/tests", "/vectors/*.json", "!/vectors/package*.json", "/README.md", "/CHANGELOG.md", "/LICENSE"]
 
 [package.metadata.docs.rs]
 all-features = true

@@ -4,10 +4,10 @@ use std::cmp::Ordering;
 use std::fs;
 use std::path::Path;
 
-use dinar::{Decimal, Dinar, Format, Locale, MoneyError, Rounding};
+use dinar::{Decimal, Dinar, Format, Group, Locale, MoneyError, Rounding};
 use serde_json::{Value, json};
 
-const FILES: [&str; 4] = ["parse", "arithmetic", "allocate", "format"];
+const FILES: [&str; 5] = ["parse", "arithmetic", "allocate", "format", "words"];
 
 #[test]
 fn every_case() {
@@ -40,6 +40,11 @@ fn answer(function: &str, args: &Value) -> Result<Value, MoneyError> {
         "floor" => Rounding::Floor,
         "ceil" => Rounding::Ceil,
         mode => panic!("unknown rounding {mode}"),
+    };
+    let locale = || match args.get("locale").and_then(Value::as_str) {
+        None | Some("fr") => Locale::Fr,
+        Some("ar") => Locale::Ar,
+        Some(locale) => panic!("unknown locale {locale}"),
     };
     let one = |amount: Dinar| json!({ "centimes": amount.centimes() });
     let all = |amounts: Vec<Dinar>| {
@@ -93,16 +98,22 @@ fn answer(function: &str, args: &Value) -> Result<Value, MoneyError> {
                 Some(text) => Dinar::parse(text.as_str().unwrap())?,
                 None => amount()?,
             };
-            let locale = match args.get("locale").and_then(Value::as_str) {
-                None | Some("fr") => Locale::Fr,
-                Some("ar") => Locale::Ar,
-                Some(locale) => panic!("unknown locale {locale}"),
+            let group = match args.get("group").and_then(Value::as_str) {
+                None | Some("locale") => Group::OfLocale,
+                Some("narrow-space") => Group::NarrowSpace,
+                Some("full-stop") => Group::FullStop,
+                Some(group) => panic!("unknown group {group}"),
             };
             let symbol = args
                 .get("symbol")
                 .is_none_or(|symbol| symbol.as_bool().unwrap());
-            value(json!(amount.format(Format { locale, symbol })))
+            value(json!(amount.format(Format {
+                locale: locale(),
+                symbol,
+                group,
+            })))
         }
+        "inWords" => value(json!(amount()?.in_words(locale()))),
         _ => panic!("unknown function {function}"),
     })
 }

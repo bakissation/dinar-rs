@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node check.mjs && node check.mjs node_modules/dinar-2/dist/index.js",
+    "check": "node check.mjs && node check.mjs node_modules/dinar-2/dist/index.js --released",
     "export": "node export.mjs"
   },
   "dependencies": {
