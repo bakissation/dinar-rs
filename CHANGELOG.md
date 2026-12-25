@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0, not released
+## 0.2.0
 
 - `Dinar::in_words` says an amount in French or in Arabic.
 - `Format` has a `group`, the sign between thousands. **Breaking**: a `Format` written with all its fields needs
